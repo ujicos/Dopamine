@@ -4,9 +4,11 @@ all: Dopamine.ipa
 
 Dopamine.ipa: build/Build/Products/Debug-iphoneos/Dopamine.app
 	@echo Ad-Hoc signing Dopamine
+	@for fw in build/Build/Products/Debug-iphoneos/Dopamine.app/Frameworks/*.framework/Frameworks; do \
+		[ -d "$$fw" ] && cp build/Build/Products/Debug-iphoneos/Dopamine.app/libchoma.dylib "$$fw/"; \
+	done
 	xattr -rc build/Build/Products/Debug-iphoneos/Dopamine.app
-	ldid -SDopamine/Dopamine.entitlements build/Build/Products/Debug-iphoneos/Dopamine.app/Dopamine
-	ldid -s build/Build/Products/Debug-iphoneos/Dopamine.app
+	codesign -s - -f --deep --entitlements Dopamine/Dopamine.entitlements build/Build/Products/Debug-iphoneos/Dopamine.app
 	rm -rf Payload Dopamine.ipa
 	mkdir Payload
 	cp -r build/Build/Products/Debug-iphoneos/Dopamine.app Payload/Dopamine.app

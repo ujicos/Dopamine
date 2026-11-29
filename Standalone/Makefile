@@ -10,7 +10,7 @@ $(OUT_FILE): FORCE
 	@cp ../BaseBin/dopamine/dopamine .build/dopamine
 	@mkdir -p .build/Packages
 	@cp $(wildcard ../Packages/*/*.deb) .build/Packages
-	@DYLD_FALLBACK_LIBRARY_PATH="../BaseBin" ../BaseBin/tar --transform "s|^.build|.|" -cvf "$(OUT_FILE)" ".build" --owner=0 --group=0
+	@DYLD_FALLBACK_LIBRARY_PATH="../BaseBin:/opt/homebrew/opt/gettext/lib" ../BaseBin/tar --transform "s|^.build|.|" -cvf "$(OUT_FILE)" ".build" --owner=0 --group=0
 
 clean:
 	rm -rf build Dopamine.tar

@@ -11,6 +11,7 @@
 #import "DOTheme.h"
 #import "NSString+Version.h"
 #import <pthread.h>
+#include <stdio.h>
 
 @implementation DOUIManager
 
@@ -207,7 +208,22 @@
 
 - (void)sendLog:(NSString*)log debug:(BOOL)debug update:(BOOL)update
 {
-    if (!self.logView || !log)
+    if (!log)
+        return;
+
+    // Persistent copy next to the recon dumps, so it survives the app being
+    // killed and can be pulled through the file sharing/ifuse escape hatch.
+    NSString *logPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/dopamine.log"];
+    if ([log hasPrefix:@"Starting Jailbreak"]) {
+        [[NSData data] writeToFile:logPath atomically:NO];
+    }
+    FILE *persistentLog = fopen(logPath.fileSystemRepresentation, "a");
+    if (persistentLog) {
+        fprintf(persistentLog, "%s\n", log.UTF8String);
+        fclose(persistentLog);
+    }
+
+    if (!self.logView)
         return;
 
     [_logLock lock];

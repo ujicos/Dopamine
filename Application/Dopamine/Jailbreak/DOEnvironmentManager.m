@@ -255,7 +255,7 @@ extern char **environ;
             return @"iOS 15.0 - 17.3.1 (PPL)";
         }
         else {
-            return @"iOS 17.0 - 17.3.1 (SPTM)";
+            return @"iOS 16.1 - 18.7.1 (SPTM)";
         }
     }
     else {
