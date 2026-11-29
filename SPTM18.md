@@ -60,6 +60,12 @@ and `(1, 0x100)` both return `kIOReturnBadArgument`. So the argument is one fixe
 buffer offsets (0, 0x38, 0x3c) is right but the opcode or a preceding buffer
 header is not. The buffer header and the true opcode are the open items.
 
+Kext pointer: `com.apple.AGXG16P` extracts from the 18.7 kernelcache with
+`ipsw kernel extract <kc> com.apple.AGXG16P -o out` (untested: the kext is fully
+stripped, no symtab, no dispatch table in __DATA/__DATA_CONST; `cmp #0x1a` only
+matches MIG trap ids, so the selector switch is elsewhere — likely
+`externalMethod` with a computed jump).
+
 Also seen: exiting with leaked IOSurface mappings panics in
 `vm_page_validate_no_references` (e.g. page `0x10002bf0000`, our DRAM control
 page). Unmapping or avoiding the control store on exit is a cleanup item.
