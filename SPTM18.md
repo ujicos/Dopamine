@@ -3,6 +3,42 @@
 Status: **scaffolded, needs on-device validation.**
 Base: 3.0.13 (`5b1d2c1`).
 
+## Current status (A17 / 18.7)
+
+Recon and mechanism are done and verified on device; the port is blocked on one
+point.
+
+Verified working:
+* ASC register at `0x292050000`, descriptor `0x100007c0001` -> firmware PA via a
+  48-bit tag mask (rvalue is not a plain PA).
+* 18.7 boot header at `+0x200`: `"uuid"` tag, data offset `+0x234`, split VA base
+  at `+0x23C/+0x240` (`0x10001ECC000`), image slide `0x170C000`.
+* Own L1/L2 built with the kernel's real geometry (`T1SZ_BOOT=0x11`,
+  `ARM_TT_L1_INDEX_MASK=0x7ff000000000` -> 11-bit L1 at 46:36, L2 at 35:25).
+  Image mapped as one 32M block, PTE window at `0x10020000000`.
+* Patch sites from disassembly: `bl` at `0x2484` (feeds `msr ttbr1_el1, x0` at
+  `0x2488`), loop `cmp x1,#0` at `0x2528`. Stub: set TTBR1, `ret`; hook: branch
+  to the PTE writer, `str` the PTE, `cmp`, branch back.
+* AGX transport (`gpu.c`): `IOGPU` service, open type 1, command queue,
+  notification queue + bind, two shared memories, submit — all `kIOReturnSuccess`.
+  Buffer and notification addresses are ordinary user mappings, so they can be
+  read/written directly and completion entries are observable.
+
+Blocked:
+* **The firmware carveout is not writable from the AP.** Confirmed stalls for:
+  default, writeback and uncached mappings, with the GFX suspended, after papt
+  translation; the page is absent from the kernel VM map; `kwritebuf` needs a
+  kernel VA that does not exist for it.
+* Therefore the three patches cannot be applied by the AP and must be applied by
+  the AGX. Everything needed for that exists except the **command encoding**.
+
+Next task (precise):
+Submit a command buffer that stores a 32-bit value to `0x100007c2000`
+(`shc_offset 0x2000`), `0x100007c2488`, `0x100007c2528`. Validate the format
+first by storing into a shared-memory buffer and reading it back. Files:
+`Exploits/momentarius/gpu.c` (transport), `sptm.c` (`SPTM_WINDOW_VA`, target
+addresses, patch buffers).
+
 ## Why this shape
 
 Dopamine 3.0.13 already carries the entire SPTM plumbing:
