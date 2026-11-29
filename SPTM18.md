@@ -32,6 +32,38 @@ Blocked:
 * Therefore the three patches cannot be applied by the AP and must be applied by
   the AGX. Everything needed for that exists except the **command encoding**.
 
+AGX opcode map (offline, from the firmware dump):
+* Command dispatcher at `0x15434`: `wOp = [x19] & 0x3f`, `sub #1`, switch over 14
+  handlers (table `0x190d0`, base `0x15460`). `x19 = ctx + 0x38`.
+* Second switch at `0x3a9bc` (`sub #4`, 44 handlers, table `0x3bb5c`).
+* Handler `val 14` (`0x3b0e8`) is a word store: `ldur x19,[x24,#4]` (address),
+  `ldr w21,[x24,#0xc]` (value), tail `str w21,[x19]`; `[x24,#0x10]` and
+  `[x24,#0x14]` feed a state slot.
+
+Framing attempts that submit OK but do not execute (word stays `0x14000091`):
+packet at offset 0 in buf1; packet at 0x38 in buf1; packet at 0 in buf2 with a
+zeroed buf1. So the queue wants a job/command header we have not identified —
+that is the next thing to reverse (`submit` 56-byte argument record, and what the
+firmware expects before the opcode stream).
+
+Handler `val 14` always reaches its store: both branches of the `ldp/cmp/ccmp`
+at `0x3b124` converge on `str w21,[x19]` at `0x3b1b4`. So a packet that is
+dispatched always writes; if the word does not move, the packet is not reaching
+dispatch. Two candidates only: the `0x15434` dispatcher reads the job from a
+global (`[x10+0x30]`) that may belong to a different path, or the kernel builds a
+header our argument doesn't influence. Resolve by tracing the AGX kext's submit
+selector, not the firmware.
+
+Submit-argument shape: only `(arg_count=1, arg_size=56)` is accepted; `(2, 112)`
+and `(1, 0x100)` both return `kIOReturnBadArgument`. So the argument is one fixed
+56-byte descriptor and the packet belongs in the buffer, which means one of the
+buffer offsets (0, 0x38, 0x3c) is right but the opcode or a preceding buffer
+header is not. The buffer header and the true opcode are the open items.
+
+Also seen: exiting with leaked IOSurface mappings panics in
+`vm_page_validate_no_references` (e.g. page `0x10002bf0000`, our DRAM control
+page). Unmapping or avoiding the control store on exit is a cleanup item.
+
 Next task (precise):
 Submit a command buffer that stores a 32-bit value to `0x100007c2000`
 (`shc_offset 0x2000`), `0x100007c2488`, `0x100007c2528`. Validate the format
